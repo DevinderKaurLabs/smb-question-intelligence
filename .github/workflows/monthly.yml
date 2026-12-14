@@ -1,0 +1,43 @@
+name: Monthly question research
+
+on:
+  schedule:
+    - cron: "17 5 1 * *"   # 05:17 UTC on the 1st of every month
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt google-api-python-client google-auth
+
+      - name: Collect, cluster, tag, score and brief
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+        run: |
+          ARGS="--apify-run --previous output/latest/clusters_snapshot.json --out output/$(date +%Y-%m)"
+          if [ -n "$GSC_SITE_URL" ] && [ -n "$GSC_SERVICE_ACCOUNT_JSON" ]; then ARGS="$ARGS --gsc-site $GSC_SITE_URL"; fi
+          if [ -n "$NOTION_TOKEN" ] && [ -n "$NOTION_DATABASE_ID" ]; then ARGS="$ARGS --notion"; fi
+          python -m qr.cli $ARGS
+          rm -rf output/latest && cp -r output/$(date +%Y-%m) output/latest
+
+      - name: Save this month's briefs to the repo
+        run: |
+          git config user.name "question-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f output/latest output/$(date +%Y-%m)
+          git commit -m "Monthly question research $(date +%Y-%m)" || echo "Nothing new"
+          git push

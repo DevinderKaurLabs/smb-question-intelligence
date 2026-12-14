@@ -1,0 +1,5 @@
+# Optional: better clustering (sentence embeddings) and Search Console API access
+sentence-transformers>=3.0
+google-api-python-client>=2.130
+google-auth>=2.30
+pytest>=8
